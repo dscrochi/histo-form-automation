@@ -23,6 +23,7 @@ APPROVAL_LABELS = {
     "gas_admin": "GAS Administrator",
     "solidworks_admin": "SolidWorks Administrator",
 }
+INITIALS_DEFAULTS = {"is_manager": "MS"}
 
 
 def prompt(label, default=None):
@@ -34,10 +35,8 @@ def prompt(label, default=None):
 def choose(label, options, allow_none=False):
     """Prompt user to pick from a numbered list. Returns the chosen string."""
     print(f"\n{label}")
-    start = 0
     if allow_none:
         print("  0. (none)")
-        start = 0
     for i, opt in enumerate(options, 1):
         print(f"  {i}. {opt}")
 
@@ -60,6 +59,22 @@ def confirm(label, default=True):
     if not raw:
         return default
     return raw in ("y", "yes")
+
+
+def _make_timestamp(initials):
+    if not initials:
+        return ""
+    return f"{initials} {date.today().strftime('%m/%d/%Y')}"
+
+
+def _collect_optional_named_approver(role_label, options):
+    """Prompt for an optional named approver. Returns dict or None."""
+    name = prompt(f"  {role_label} name (leave blank to skip)", default="")
+    if not name:
+        return None
+    approval = choose(f"  {name} approval:", options)
+    initials = prompt(f"  {name} — Initials", default="")
+    return {"name": name, "approval": approval, "user_timestamp": _make_timestamp(initials)}
 
 
 def collect_section_i():
@@ -119,13 +134,6 @@ def collect_section_iv():
     return asap, effective_date, systems, custom_systems
 
 
-def _make_timestamp(initials):
-    """Combine initials with today's date as 'INITIALS MM/DD/YYYY', or '' if no initials."""
-    if not initials:
-        return ""
-    return f"{initials} {date.today().strftime('%m/%d/%Y')}"
-
-
 def collect_section_v():
     print("\n--- SECTION V: APPROVALS (optional) ---")
     if not confirm("Fill in approvals now?", default=False):
@@ -135,8 +143,6 @@ def collect_section_v():
     options_yn = ["Y", "N"]
     options_ynr = ["Y", "N", "Not Required"]
 
-    initials_defaults = {"is_manager": "MS"}
-
     for key in APPROVAL_KEYS:
         label = APPROVAL_LABELS[key]
         opts = options_yn if key == "manager" else options_ynr
@@ -144,27 +150,11 @@ def collect_section_v():
         if value is None:
             approvals[key] = None
         else:
-            default_initials = initials_defaults.get(key)
-            initials = prompt(f"  {label} — Initials", default=default_initials)
+            initials = prompt(f"  {label} — Initials", default=INITIALS_DEFAULTS.get(key))
             approvals[key] = {"approval": value, "user_timestamp": _make_timestamp(initials)}
 
-    site_owner_name = prompt("  Site Owner name (leave blank to skip)", default="")
-    if site_owner_name:
-        approval = choose(f"  {site_owner_name} approval:", options_ynr)
-        initials = prompt(f"  {site_owner_name} — Initials", default="")
-        approvals["site_owner"] = {"name": site_owner_name, "approval": approval,
-                                   "user_timestamp": _make_timestamp(initials)}
-    else:
-        approvals["site_owner"] = None
-
-    custom = None
-    name = prompt("  Custom approver name (leave blank to skip)", default="")
-    if name:
-        approval = choose(f"  {name} approval:", options_ynr)
-        initials = prompt(f"  {name} — Initials", default="")
-        custom = {"name": name, "approval": approval,
-                  "user_timestamp": _make_timestamp(initials)}
-    approvals["custom"] = custom
+    approvals["site_owner"] = _collect_optional_named_approver("Site Owner", options_ynr)
+    approvals["custom"] = _collect_optional_named_approver("Custom approver", options_ynr)
 
     return approvals
 

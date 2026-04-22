@@ -1,4 +1,3 @@
-import shutil
 from docx import Document
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -33,6 +32,9 @@ APPROVAL_ROWS = {
     "solidworks_admin": 6,
 }
 
+SITE_OWNER_ROW = 7
+CUSTOM_APPROVER_ROW = 8
+
 APPROVAL_VALUE_MAP = {"Y": 0, "N": 1, "Not Required": 2}
 
 STATUS_MAP = {
@@ -63,6 +65,18 @@ def set_checkbox(para, index, checked):
         default_el.set(_w("val"), val)
 
 
+def _check_exclusive(para, target_idx):
+    """Check only the checkbox at target_idx, uncheck all others."""
+    for i, cb in enumerate(get_checkboxes(para)):
+        val = "1" if i == target_idx else "0"
+        checked_el = cb.find(_w("checked"))
+        default_el = cb.find(_w("default"))
+        if checked_el is not None:
+            checked_el.set(_w("val"), val)
+        elif default_el is not None:
+            default_el.set(_w("val"), val)
+
+
 def set_cell_text(cell, text):
     """Set the first paragraph text of a cell, preserving run formatting."""
     para = cell.paragraphs[0]
@@ -81,12 +95,24 @@ def _replace_text_in_para(para, old, new):
             t_el.text = t_el.text.replace(old, new)
 
 
+def _fill_approval_row(t, row_idx, entry, set_name=False):
+    """Fill one approval row: optionally write name, set checkbox, write timestamp."""
+    if set_name:
+        set_cell_text(t.rows[row_idx].cells[0], entry["name"])
+    para = t.rows[row_idx].cells[1].paragraphs[0]
+    target_idx = APPROVAL_VALUE_MAP.get(entry["approval"])
+    if target_idx is not None:
+        _check_exclusive(para, target_idx)
+    user_timestamp = entry.get("user_timestamp", "")
+    if user_timestamp:
+        set_cell_text(t.rows[row_idx].cells[2], user_timestamp)
+
+
 def fill_form(data, template_path=TEMPLATE_PATH, output_path=None):
     """Fill the form template with data, save to output_path, and return the path."""
     if output_path is None:
         output_path = f"FRM2717-{data['ticket_number']}.docx"
-    shutil.copy(template_path, output_path)
-    doc = Document(output_path)
+    doc = Document(template_path)
 
     _fill_ticket(doc, data)
     _fill_section_i(doc, data)
@@ -111,9 +137,9 @@ def _fill_section_i(doc, data):
     set_checkbox(para, 0, bool(data.get("system_access_role_change")))
 
     para = t.rows[1].cells[1].paragraphs[0]
-    choice = data.get("user_devices")
-    for name, idx in USER_DEVICES_MAP.items():
-        set_checkbox(para, idx, choice == name)
+    target_idx = USER_DEVICES_MAP.get(data.get("user_devices"))
+    if target_idx is not None:
+        _check_exclusive(para, target_idx)
 
 
 def _fill_section_ii(doc, data):
@@ -122,9 +148,9 @@ def _fill_section_ii(doc, data):
     set_cell_text(t.rows[0].cells[1], data.get("user_name", ""))
 
     para = t.rows[1].cells[1].paragraphs[0]
-    user_type = data.get("user_type")
-    for name, idx in USER_TYPE_MAP.items():
-        set_checkbox(para, idx, user_type == name)
+    target_idx = USER_TYPE_MAP.get(data.get("user_type"))
+    if target_idx is not None:
+        _check_exclusive(para, target_idx)
 
     set_cell_text(t.rows[2].cells[1], data.get("position", ""))
     set_cell_text(t.rows[3].cells[1], data.get("department", ""))
@@ -146,8 +172,7 @@ def _fill_section_iv(doc, data):
 
     for col in (1, 2):
         para = t.rows[0].cells[col].paragraphs[0]
-        set_checkbox(para, 0, asap)
-        set_checkbox(para, 1, not asap)
+        _check_exclusive(para, 0 if asap else 1)
         if not asap and date_str:
             _replace_text_in_para(para, "______________", date_str)
 
@@ -175,46 +200,20 @@ def _fill_section_v(doc, data):
 
     for key, row_idx in APPROVAL_ROWS.items():
         entry = approvals.get(key)
-        if entry is None:
-            continue
-        para = t.rows[row_idx].cells[1].paragraphs[0]
-        target_idx = APPROVAL_VALUE_MAP.get(entry["approval"])
-        if target_idx is not None:
-            for i in range(len(get_checkboxes(para))):
-                set_checkbox(para, i, i == target_idx)
-        user_timestamp = entry.get("user_timestamp", "")
-        if user_timestamp:
-            set_cell_text(t.rows[row_idx].cells[2], user_timestamp)
+        if entry is not None:
+            _fill_approval_row(t, row_idx, entry)
 
     site_owner = approvals.get("site_owner")
     if site_owner:
-        set_cell_text(t.rows[7].cells[0], site_owner["name"])
-        para = t.rows[7].cells[1].paragraphs[0]
-        target_idx = APPROVAL_VALUE_MAP.get(site_owner["approval"])
-        if target_idx is not None:
-            for i in range(len(get_checkboxes(para))):
-                set_checkbox(para, i, i == target_idx)
-        user_timestamp = site_owner.get("user_timestamp", "")
-        if user_timestamp:
-            set_cell_text(t.rows[7].cells[2], user_timestamp)
+        _fill_approval_row(t, SITE_OWNER_ROW, site_owner, set_name=True)
 
     custom = approvals.get("custom")
     if custom:
-        set_cell_text(t.rows[8].cells[0], custom["name"])
-        para = t.rows[8].cells[1].paragraphs[0]
-        target_idx = APPROVAL_VALUE_MAP.get(custom["approval"])
-        if target_idx is not None:
-            for i in range(len(get_checkboxes(para))):
-                set_checkbox(para, i, i == target_idx)
-        user_timestamp = custom.get("user_timestamp", "")
-        if user_timestamp:
-            set_cell_text(t.rows[8].cells[2], user_timestamp)
+        _fill_approval_row(t, CUSTOM_APPROVER_ROW, custom, set_name=True)
 
 
 def _fill_status(doc, data):
     para = doc.tables[6].rows[0].cells[0].paragraphs[0]
-    status = data.get("status")
-    target_idx = STATUS_MAP.get(status)
+    target_idx = STATUS_MAP.get(data.get("status"))
     if target_idx is not None:
-        for i in range(3):
-            set_checkbox(para, i, i == target_idx)
+        _check_exclusive(para, target_idx)
