@@ -359,6 +359,34 @@ class TestFillForm:
         assert not is_checked(para, 1)
         assert is_checked(para, 2)
 
+    def test_section_v_site_owner_name_and_approval(self, tmp_path):
+        out = str(tmp_path / "out.docx")
+        approvals = {"manager": None, "is_manager": None, "sharepoint_admin": None,
+                     "sap_admin": None, "gas_admin": None, "solidworks_admin": None,
+                     "site_owner": {"name": "Jane Doe", "approval": "Y"},
+                     "custom": None}
+        fill_form(sample_data(approvals=approvals), output_path=out)
+        doc = Document(out)
+        t = doc.tables[5]
+        assert "Jane Doe" in t.rows[7].cells[0].text
+        para = t.rows[7].cells[1].paragraphs[0]
+        assert is_checked(para, 0)
+        assert not is_checked(para, 1)
+        assert not is_checked(para, 2)
+
+    def test_section_v_site_owner_skipped_when_none(self, tmp_path):
+        out = str(tmp_path / "out.docx")
+        approvals = {"manager": None, "is_manager": None, "sharepoint_admin": None,
+                     "sap_admin": None, "gas_admin": None, "solidworks_admin": None,
+                     "site_owner": None, "custom": None}
+        fill_form(sample_data(approvals=approvals), output_path=out)
+        doc = Document(out)
+        t = doc.tables[5]
+        # Cell [7,0] should retain whatever the template has (not be cleared)
+        para = t.rows[7].cells[1].paragraphs[0]
+        assert not is_checked(para, 0)
+        assert not is_checked(para, 1)
+
     def test_section_v_custom_approver(self, tmp_path):
         out = str(tmp_path / "out.docx")
         approvals = {"manager": None, "is_manager": None, "sharepoint_admin": None,

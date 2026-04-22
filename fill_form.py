@@ -13,7 +13,7 @@ SYSTEM_LABELS = {
     "solidworks": "SolidWorks (CAD)",
 }
 APPROVAL_KEYS = ["manager", "is_manager", "sharepoint_admin", "sap_admin",
-                 "gas_admin", "solidworks_admin", "site_owner"]
+                 "gas_admin", "solidworks_admin"]
 APPROVAL_LABELS = {
     "manager": "User's Manager/Supervisor",
     "is_manager": "IS Manager",
@@ -21,7 +21,6 @@ APPROVAL_LABELS = {
     "sap_admin": "SAP Administrator",
     "gas_admin": "GAS Administrator",
     "solidworks_admin": "SolidWorks Administrator",
-    "site_owner": "Site Owner (Ryan Verhey-Henke)",
 }
 
 
@@ -133,6 +132,13 @@ def collect_section_v():
         opts = options_yn if key == "manager" else options_ynr
         value = choose(f"  {label}:", opts, allow_none=True)
         approvals[key] = value
+
+    site_owner_name = prompt("  Site Owner name (leave blank to skip)", default="")
+    if site_owner_name:
+        approval = choose(f"  {site_owner_name} approval:", options_ynr)
+        approvals["site_owner"] = {"name": site_owner_name, "approval": approval}
+    else:
+        approvals["site_owner"] = None
 
     custom = None
     name = prompt("  Custom approver name (leave blank to skip)", default="")

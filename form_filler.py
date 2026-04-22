@@ -31,7 +31,6 @@ APPROVAL_ROWS = {
     "sap_admin": 4,
     "gas_admin": 5,
     "solidworks_admin": 6,
-    "site_owner": 7,
 }
 
 APPROVAL_VALUE_MAP = {"Y": 0, "N": 1, "Not Required": 2}
@@ -184,6 +183,15 @@ def _fill_section_v(doc, data):
             continue
         for i in range(len(get_checkboxes(para))):
             set_checkbox(para, i, i == target_idx)
+
+    site_owner = approvals.get("site_owner")
+    if site_owner:
+        set_cell_text(t.rows[7].cells[0], site_owner["name"])
+        para = t.rows[7].cells[1].paragraphs[0]
+        target_idx = APPROVAL_VALUE_MAP.get(site_owner["approval"])
+        if target_idx is not None:
+            for i in range(len(get_checkboxes(para))):
+                set_checkbox(para, i, i == target_idx)
 
     custom = approvals.get("custom")
     if custom:
