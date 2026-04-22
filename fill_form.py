@@ -2,6 +2,7 @@
 """Interactive CLI for filling out FRM2717 system access request forms."""
 
 import sys
+from datetime import date
 from form_filler import fill_form
 
 SYSTEMS = ["email", "sharepoint", "sap", "gas", "solidworks"]
@@ -118,6 +119,13 @@ def collect_section_iv():
     return asap, effective_date, systems, custom_systems
 
 
+def _make_timestamp(initials):
+    """Combine initials with today's date as 'INITIALS MM/DD/YYYY', or '' if no initials."""
+    if not initials:
+        return ""
+    return f"{initials} {date.today().strftime('%m/%d/%Y')}"
+
+
 def collect_section_v():
     print("\n--- SECTION V: APPROVALS (optional) ---")
     if not confirm("Fill in approvals now?", default=False):
@@ -127,16 +135,25 @@ def collect_section_v():
     options_yn = ["Y", "N"]
     options_ynr = ["Y", "N", "Not Required"]
 
+    initials_defaults = {"is_manager": "MS"}
+
     for key in APPROVAL_KEYS:
         label = APPROVAL_LABELS[key]
         opts = options_yn if key == "manager" else options_ynr
         value = choose(f"  {label}:", opts, allow_none=True)
-        approvals[key] = value
+        if value is None:
+            approvals[key] = None
+        else:
+            default_initials = initials_defaults.get(key)
+            initials = prompt(f"  {label} — Initials", default=default_initials)
+            approvals[key] = {"approval": value, "user_timestamp": _make_timestamp(initials)}
 
     site_owner_name = prompt("  Site Owner name (leave blank to skip)", default="")
     if site_owner_name:
         approval = choose(f"  {site_owner_name} approval:", options_ynr)
-        approvals["site_owner"] = {"name": site_owner_name, "approval": approval}
+        initials = prompt(f"  {site_owner_name} — Initials", default="")
+        approvals["site_owner"] = {"name": site_owner_name, "approval": approval,
+                                   "user_timestamp": _make_timestamp(initials)}
     else:
         approvals["site_owner"] = None
 
@@ -144,7 +161,9 @@ def collect_section_v():
     name = prompt("  Custom approver name (leave blank to skip)", default="")
     if name:
         approval = choose(f"  {name} approval:", options_ynr)
-        custom = {"name": name, "approval": approval}
+        initials = prompt(f"  {name} — Initials", default="")
+        custom = {"name": name, "approval": approval,
+                  "user_timestamp": _make_timestamp(initials)}
     approvals["custom"] = custom
 
     return approvals

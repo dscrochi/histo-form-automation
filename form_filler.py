@@ -174,15 +174,17 @@ def _fill_section_v(doc, data):
     t = doc.tables[5]
 
     for key, row_idx in APPROVAL_ROWS.items():
-        value = approvals.get(key)
-        if value is None:
+        entry = approvals.get(key)
+        if entry is None:
             continue
         para = t.rows[row_idx].cells[1].paragraphs[0]
-        target_idx = APPROVAL_VALUE_MAP.get(value)
-        if target_idx is None:
-            continue
-        for i in range(len(get_checkboxes(para))):
-            set_checkbox(para, i, i == target_idx)
+        target_idx = APPROVAL_VALUE_MAP.get(entry["approval"])
+        if target_idx is not None:
+            for i in range(len(get_checkboxes(para))):
+                set_checkbox(para, i, i == target_idx)
+        user_timestamp = entry.get("user_timestamp", "")
+        if user_timestamp:
+            set_cell_text(t.rows[row_idx].cells[2], user_timestamp)
 
     site_owner = approvals.get("site_owner")
     if site_owner:
@@ -192,6 +194,9 @@ def _fill_section_v(doc, data):
         if target_idx is not None:
             for i in range(len(get_checkboxes(para))):
                 set_checkbox(para, i, i == target_idx)
+        user_timestamp = site_owner.get("user_timestamp", "")
+        if user_timestamp:
+            set_cell_text(t.rows[7].cells[2], user_timestamp)
 
     custom = approvals.get("custom")
     if custom:
@@ -201,6 +206,9 @@ def _fill_section_v(doc, data):
         if target_idx is not None:
             for i in range(len(get_checkboxes(para))):
                 set_checkbox(para, i, i == target_idx)
+        user_timestamp = custom.get("user_timestamp", "")
+        if user_timestamp:
+            set_cell_text(t.rows[8].cells[2], user_timestamp)
 
 
 def _fill_status(doc, data):

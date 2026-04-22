@@ -1,4 +1,5 @@
 import os
+from datetime import date
 import pytest
 from docx import Document
 from form_filler import fill_form, get_checkboxes, set_checkbox, set_cell_text
@@ -327,7 +328,8 @@ class TestFillForm:
 
     def test_section_v_manager_approval_y(self, tmp_path):
         out = str(tmp_path / "out.docx")
-        approvals = {"manager": "Y", "is_manager": None, "sharepoint_admin": None,
+        approvals = {"manager": {"approval": "Y", "user_timestamp": ""},
+                     "is_manager": None, "sharepoint_admin": None,
                      "sap_admin": None, "gas_admin": None, "solidworks_admin": None,
                      "site_owner": None, "custom": None}
         fill_form(sample_data(approvals=approvals), output_path=out)
@@ -338,7 +340,8 @@ class TestFillForm:
 
     def test_section_v_manager_approval_n(self, tmp_path):
         out = str(tmp_path / "out.docx")
-        approvals = {"manager": "N", "is_manager": None, "sharepoint_admin": None,
+        approvals = {"manager": {"approval": "N", "user_timestamp": ""},
+                     "is_manager": None, "sharepoint_admin": None,
                      "sap_admin": None, "gas_admin": None, "solidworks_admin": None,
                      "site_owner": None, "custom": None}
         fill_form(sample_data(approvals=approvals), output_path=out)
@@ -349,7 +352,9 @@ class TestFillForm:
 
     def test_section_v_not_required(self, tmp_path):
         out = str(tmp_path / "out.docx")
-        approvals = {"manager": "Y", "is_manager": "Not Required", "sharepoint_admin": None,
+        approvals = {"manager": {"approval": "Y", "user_timestamp": ""},
+                     "is_manager": {"approval": "Not Required", "user_timestamp": ""},
+                     "sharepoint_admin": None,
                      "sap_admin": None, "gas_admin": None, "solidworks_admin": None,
                      "site_owner": None, "custom": None}
         fill_form(sample_data(approvals=approvals), output_path=out)
@@ -358,6 +363,44 @@ class TestFillForm:
         assert not is_checked(para, 0)
         assert not is_checked(para, 1)
         assert is_checked(para, 2)
+
+    def test_section_v_user_timestamp_written(self, tmp_path):
+        today = date.today().strftime("%m/%d/%Y")
+        out = str(tmp_path / "out.docx")
+        approvals = {"manager": {"approval": "Y", "user_timestamp": f"DS {today}"},
+                     "is_manager": {"approval": "Not Required", "user_timestamp": f"MS {today}"},
+                     "sharepoint_admin": None,
+                     "sap_admin": None, "gas_admin": None, "solidworks_admin": None,
+                     "site_owner": None, "custom": None}
+        fill_form(sample_data(approvals=approvals), output_path=out)
+        doc = Document(out)
+        t = doc.tables[5]
+        assert f"DS {today}" in t.rows[1].cells[2].text
+        assert f"MS {today}" in t.rows[2].cells[2].text
+
+    def test_section_v_site_owner_timestamp(self, tmp_path):
+        today = date.today().strftime("%m/%d/%Y")
+        out = str(tmp_path / "out.docx")
+        approvals = {"manager": None, "is_manager": None, "sharepoint_admin": None,
+                     "sap_admin": None, "gas_admin": None, "solidworks_admin": None,
+                     "site_owner": {"name": "Jane Doe", "approval": "Y",
+                                    "user_timestamp": f"JD {today}"},
+                     "custom": None}
+        fill_form(sample_data(approvals=approvals), output_path=out)
+        doc = Document(out)
+        assert f"JD {today}" in doc.tables[5].rows[7].cells[2].text
+
+    def test_section_v_custom_approver_timestamp(self, tmp_path):
+        today = date.today().strftime("%m/%d/%Y")
+        out = str(tmp_path / "out.docx")
+        approvals = {"manager": None, "is_manager": None, "sharepoint_admin": None,
+                     "sap_admin": None, "gas_admin": None, "solidworks_admin": None,
+                     "site_owner": None,
+                     "custom": {"name": "IT Director", "approval": "Y",
+                                "user_timestamp": f"XX {today}"}}
+        fill_form(sample_data(approvals=approvals), output_path=out)
+        doc = Document(out)
+        assert f"XX {today}" in doc.tables[5].rows[8].cells[2].text
 
     def test_section_v_site_owner_name_and_approval(self, tmp_path):
         out = str(tmp_path / "out.docx")
