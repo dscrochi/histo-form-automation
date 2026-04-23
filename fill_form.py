@@ -3,6 +3,7 @@
 
 import sys
 from datetime import date
+from pathlib import Path
 from form_filler import fill_form
 
 SYSTEMS = ["email", "sharepoint", "sap", "gas", "solidworks"]
@@ -24,6 +25,7 @@ APPROVAL_LABELS = {
     "solidworks_admin": "SolidWorks Administrator",
 }
 INITIALS_DEFAULTS = {"is_manager": "MS"}
+OUTPUT_DIR = Path.home() / "Downloads"
 
 
 def prompt(label, default=None):
@@ -201,7 +203,7 @@ def main():
         "status": status,
     }
 
-    output_path = fill_form(data)
+    output_path = fill_form(data, output_path=str(OUTPUT_DIR / f"FRM2717-{ticket_number}.docx"))
     print(f"\nForm saved to: {output_path}")
 
 
